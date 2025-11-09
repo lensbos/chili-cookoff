@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Chili Cookoff</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <div class="bg-white rounded-2xl shadow-2xl p-8">
+            <div class="flex items-center justify-between mb-8 pb-6 border-b-4 border-red-600">
+                <div class="flex items-center gap-3">
+                    <span class="text-5xl">🌶️</span>
+                    <h1 id="event-title" class="text-4xl font-bold text-gray-800">Chili Cookoff</h1>
+                </div>
+                <div class="text-right">
+                    <div class="text-sm text-gray-500">Admin Dashboard</div>
+                    <div id="last-update" class="text-xs text-gray-400 mb-2"></div>
+                    <div class="flex items-center gap-3 justify-end">
+                        <button
+                            onclick="showSettings()"
+                            class="text-xs text-blue-600 hover:text-blue-700 font-semibold"
+                        >
+                            ⚙️ Settings
+                        </button>
+                        <a href="/admin/logout" class="text-xs text-red-600 hover:text-red-700 font-semibold">
+                            Logout →
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Stats Overview -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                <div class="bg-gradient-to-br from-red-50 to-orange-50 rounded-xl p-6 border border-red-200">
+                    <div class="text-3xl mb-2">👨‍⚖️</div>
+                    <div class="text-3xl font-bold text-red-600" id="total-judges">0</div>
+                    <div class="text-sm text-gray-600">Total Judges</div>
+                </div>
+                <div class="bg-gradient-to-br from-yellow-50 to-orange-50 rounded-xl p-6 border border-yellow-200">
+                    <div class="text-3xl mb-2">🏆</div>
+                    <div class="text-3xl font-bold text-orange-600" id="teams-scored">0</div>
+                    <div class="text-sm text-gray-600">Teams Scored</div>
+                </div>
+                <div class="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl p-6 border border-green-200">
+                    <div class="text-3xl mb-2">✅</div>
+                    <div class="text-3xl font-bold text-green-600" id="complete-reviews">0</div>
+                    <div class="text-sm text-gray-600">Complete Reviews</div>
+                </div>
+            </div>
+            
+            <!-- Overall Leaderboard -->
+            <div class="mb-8">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="text-3xl">🏆</span>
+                    <h2 class="text-3xl font-bold text-gray-800">Overall Leaderboard</h2>
+                </div>
+                <div id="leaderboard" class="space-y-3">
+                    <div class="flex items-center justify-center py-12">
+                        <div class="text-center">
+                            <div class="text-4xl mb-2">⏳</div>
+                            <p class="text-gray-500">Loading results...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Judges List -->
+            <div>
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="text-3xl">👥</span>
+                    <h2 class="text-3xl font-bold text-gray-800">Judges</h2>
+                </div>
+                <div id="judges-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex items-center justify-center py-12 col-span-full">
+                        <div class="text-center">
+                            <div class="text-4xl mb-2">⏳</div>
+                            <p class="text-gray-500">Loading judges...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        async function loadDashboard() {
+            try {
+                // Load config for event title
+                const configResponse = await fetch('/api/config');
+                const config = await configResponse.json();
+                if (config.event_title) {
+                    document.getElementById('event-title').textContent = config.event_title;
+                    document.title = `${config.event_title} - Admin Dashboard`;
+                }
+
+                // Load judges
+                const judgesResponse = await fetch('/api/all-judges');
+                const judges = await judgesResponse.json();
+                
+                const judgesList = document.getElementById('judges-list');
+                if (judges.length === 0) {
+                    judgesList.innerHTML = `
+                        <div class="col-span-full text-center py-12">
+                            <div class="text-4xl mb-2">🤷</div>
+                            <p class="text-gray-500">No judges have submitted scores yet</p>
+                        </div>
+                    `;
+                } else {
+                    judgesList.innerHTML = judges.map(judge => `
+                        <div class="bg-gradient-to-br from-blue-50 to-indigo-50 p-5 rounded-xl border border-blue-200 hover:shadow-lg transition-shadow">
+                            <div class="flex items-start justify-between mb-2">
+                                <div class="flex-1">
+                                    <div class="font-bold text-lg text-gray-800">${judge.name}</div>
+                                    <div class="text-sm text-gray-600">
+                                        ${judge.teams_scored} team${judge.teams_scored !== 1 ? 's' : ''} scored
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <div class="text-2xl">
+                                        ${judge.teams_scored === 12 ? '✅' : '⏱️'}
+                                    </div>
+                                    <button
+                                        onclick="viewJudgeScores('${judge.name}')"
+                                        class="text-blue-600 hover:text-blue-700 p-2 hover:bg-blue-100 rounded-lg transition-colors"
+                                        title="View/Edit Scores"
+                                    >
+                                        ✏️
+                                    </button>
+                                    <button
+                                        onclick="deleteJudge('${judge.name}')"
+                                        class="text-red-600 hover:text-red-700 p-2 hover:bg-red-100 rounded-lg transition-colors"
+                                        title="Delete Judge"
+                                    >
+                                        🗑️
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="text-xs text-gray-400 mt-2">
+                                ${new Date(judge.timestamp).toLocaleString()}
+                            </div>
+                        </div>
+                    `).join('');
+                }
+                
+                // Update stats
+                document.getElementById('total-judges').textContent = judges.length;
+                document.getElementById('complete-reviews').textContent = 
+                    judges.filter(j => j.teams_scored === 12).length;
+                
+                // Load leaderboard
+                const leaderboardResponse = await fetch('/api/leaderboard');
+                const leaderboard = await leaderboardResponse.json();
+                
+                const leaderboardDiv = document.getElementById('leaderboard');
+                if (leaderboard.length === 0) {
+                    leaderboardDiv.innerHTML = `
+                        <div class="text-center py-12">
+                            <div class="text-4xl mb-2">🤷</div>
+                            <p class="text-gray-500">No scores submitted yet</p>
+                        </div>
+                    `;
+                } else {
+                    // Count unique teams scored
+                    const teamsScored = new Set(leaderboard.map(entry => entry.team)).size;
+                    document.getElementById('teams-scored').textContent = teamsScored;
+                    
+                    leaderboardDiv.innerHTML = leaderboard.map((entry, index) => {
+                        let bgClass = 'bg-gray-50 border-gray-200';
+                        let medalEmoji = '';
+                        let rankColor = 'text-gray-700';
+                        
+                        if (index === 0) {
+                            bgClass = 'bg-gradient-to-r from-yellow-100 to-yellow-200 border-yellow-400';
+                            medalEmoji = '🥇';
+                            rankColor = 'text-yellow-700';
+                        } else if (index === 1) {
+                            bgClass = 'bg-gradient-to-r from-gray-100 to-gray-200 border-gray-400';
+                            medalEmoji = '🥈';
+                            rankColor = 'text-gray-600';
+                        } else if (index === 2) {
+                            bgClass = 'bg-gradient-to-r from-orange-100 to-orange-200 border-orange-400';
+                            medalEmoji = '🥉';
+                            rankColor = 'text-orange-700';
+                        }
+                        
+                        return `
+                            <div class="${bgClass} border-2 p-5 rounded-xl flex items-center justify-between hover:shadow-lg transition-all">
+                                <div class="flex items-center gap-4">
+                                    <div class="text-center">
+                                        ${medalEmoji ? `<div class="text-3xl mb-1">${medalEmoji}</div>` : ''}
+                                        <div class="text-2xl font-bold ${rankColor}">
+                                            ${index + 1}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-bold text-2xl text-gray-800">Team ${entry.team}</div>
+                                        <div class="text-sm text-gray-600 mt-1">
+                                            ${entry.judge_count} judge${entry.judge_count !== 1 ? 's' : ''}
+                                            ${entry.judge_count > 1 ? '• ' + entry.judges.join(', ') : '• ' + entry.judges[0]}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-3xl font-bold text-gray-800">
+                                        ${entry.average_score.toFixed(1)}
+                                    </div>
+                                    <div class="text-xs text-gray-500">avg score</div>
+                                    ${entry.judge_count > 1 ? `
+                                        <div class="text-xs text-gray-400 mt-1">
+                                            ${entry.total_score.toFixed(1)} total
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                
+                // Update last updated time
+                document.getElementById('last-update').textContent = 
+                    'Updated: ' + new Date().toLocaleTimeString();
+                    
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+            }
+        }
+        
+        // Delete judge
+        async function deleteJudge(judgeName) {
+            if (!confirm(`Are you sure you want to delete ${judgeName} and all their scores? This cannot be undone.`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/admin/judges/${encodeURIComponent(judgeName)}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    alert(`${judgeName} has been deleted.`);
+                    loadDashboard();
+                } else {
+                    alert('Failed to delete judge.');
+                }
+            } catch (error) {
+                console.error('Error deleting judge:', error);
+                alert('Error deleting judge.');
+            }
+        }
+
+        // View judge scores
+        async function viewJudgeScores(judgeName) {
+            try {
+                const response = await fetch(`/api/admin/judges/${encodeURIComponent(judgeName)}/scores`);
+                const data = await response.json();
+
+                if (data.scores) {
+                    // Create modal to display scores
+                    const modal = document.createElement('div');
+                    modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50';
+                    modal.onclick = (e) => {
+                        if (e.target === modal) modal.remove();
+                    };
+
+                    const teams = Object.keys(data.scores).sort((a, b) => parseInt(a) - parseInt(b));
+
+                    modal.innerHTML = `
+                        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+                            <div class="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white sticky top-0">
+                                <div class="flex items-center justify-between">
+                                    <h2 class="text-2xl font-bold">Scores for ${judgeName}</h2>
+                                    <button onclick="this.closest('.fixed').remove()" class="text-white hover:bg-white/20 p-2 rounded-lg">✕</button>
+                                </div>
+                                <div class="text-sm mt-2">Last updated: ${new Date(data.timestamp).toLocaleString()}</div>
+                            </div>
+                            <div class="p-6 space-y-4">
+                                ${teams.map(team => {
+                                    const teamScores = data.scores[team];
+                                    const categories = [
+                                        { name: 'Flavor', weight: 2 },
+                                        { name: 'Texture', weight: 1 },
+                                        { name: 'Aroma', weight: 1 },
+                                        { name: 'Appearance', weight: 1 },
+                                        { name: 'Originality', weight: 1 }
+                                    ];
+
+                                    let total = 0;
+                                    categories.forEach(cat => {
+                                        const score = parseFloat(teamScores[cat.name]) || 0;
+                                        total += score * cat.weight;
+                                    });
+
+                                    return `
+                                        <div class="bg-gray-50 rounded-xl p-4 border-2 border-gray-200">
+                                            <div class="flex items-center justify-between mb-3">
+                                                <h3 class="text-xl font-bold text-gray-800">Team ${team}</h3>
+                                                <div class="text-2xl font-bold text-blue-600">${total.toFixed(1)}</div>
+                                            </div>
+                                            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                                ${categories.map(cat => `
+                                                    <div class="bg-white p-3 rounded-lg">
+                                                        <div class="text-xs text-gray-500">${cat.name} ${cat.weight > 1 ? `(×${cat.weight})` : ''}</div>
+                                                        <div class="text-lg font-bold text-gray-800">${teamScores[cat.name] || '—'}</div>
+                                                    </div>
+                                                `).join('')}
+                                                <div class="bg-white p-3 rounded-lg">
+                                                    <div class="text-xs text-gray-500">Heat Level</div>
+                                                    <div class="text-sm font-bold text-gray-800">${teamScores.heatLevel || '—'}</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+
+                    document.body.appendChild(modal);
+                } else {
+                    alert('Failed to load scores.');
+                }
+            } catch (error) {
+                console.error('Error loading judge scores:', error);
+                alert('Error loading scores.');
+            }
+        }
+
+        // Show settings modal
+        async function showSettings() {
+            try {
+                const response = await fetch('/api/config');
+                const config = await response.json();
+
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50';
+                modal.onclick = (e) => {
+                    if (e.target === modal) modal.remove();
+                };
+
+                modal.innerHTML = `
+                    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full">
+                        <div class="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white">
+                            <div class="flex items-center justify-between">
+                                <h2 class="text-2xl font-bold">⚙️ Settings</h2>
+                                <button onclick="this.closest('.fixed').remove()" class="text-white hover:bg-white/20 p-2 rounded-lg">✕</button>
+                            </div>
+                        </div>
+                        <div class="p-6">
+                            <div class="mb-6">
+                                <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                    Event Title
+                                </label>
+                                <input
+                                    type="text"
+                                    id="event-title-input"
+                                    value="${config.event_title || 'Chili Cookoff'}"
+                                    class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-blue-500 focus:outline-none text-lg font-semibold"
+                                />
+                                <p class="text-xs text-gray-500 mt-1">Set the name of your event</p>
+                            </div>
+                            <div class="mb-6">
+                                <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                    Number of Teams
+                                </label>
+                                <input
+                                    type="number"
+                                    id="total-teams-input"
+                                    value="${config.total_teams || 12}"
+                                    min="1"
+                                    max="50"
+                                    class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-blue-500 focus:outline-none text-lg font-semibold"
+                                />
+                                <p class="text-xs text-gray-500 mt-1">Set the total number of teams competing</p>
+                            </div>
+                            <button
+                                onclick="saveSettings()"
+                                class="w-full bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700 transition-colors"
+                            >
+                                Save Settings
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                document.body.appendChild(modal);
+            } catch (error) {
+                console.error('Error loading settings:', error);
+                alert('Error loading settings.');
+            }
+        }
+
+        // Save settings
+        async function saveSettings() {
+            const totalTeams = parseInt(document.getElementById('total-teams-input').value);
+            const eventTitle = document.getElementById('event-title-input').value.trim();
+
+            if (totalTeams < 1 || totalTeams > 50) {
+                alert('Number of teams must be between 1 and 50.');
+                return;
+            }
+
+            if (!eventTitle) {
+                alert('Event title cannot be empty.');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/admin/config', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        total_teams: totalTeams,
+                        event_title: eventTitle
+                    }),
+                });
+
+                if (response.ok) {
+                    alert('Settings saved successfully!');
+                    document.querySelector('.fixed').remove();
+                    loadDashboard();
+                } else {
+                    alert('Failed to save settings.');
+                }
+            } catch (error) {
+                console.error('Error saving settings:', error);
+                alert('Error saving settings.');
+            }
+        }
+
+        // Load on page load
+        loadDashboard();
+
+        // Refresh every 5 seconds
+        setInterval(loadDashboard, 5000);
+    </script>
+</body>
+</html>

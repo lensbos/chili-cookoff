@@ -1,0 +1,31 @@
+{
+  "Sean": {
+    "scores": {
+      "1": {
+        "Appearance": 9.5,
+        "Aroma": 3,
+        "Flavor": 8,
+        "Originality": 8.5,
+        "Texture": 7,
+        "heatLevel": "Very Hot"
+      },
+      "2": {
+        "Appearance": 6.5,
+        "Aroma": 6.5,
+        "Flavor": 7.5,
+        "Originality": 6.5,
+        "Texture": 6.5,
+        "heatLevel": "Very Hot"
+      },
+      "3": {
+        "Flavor": 3.5,
+        "Texture": 8,
+        "Aroma": 2,
+        "Appearance": 7.5,
+        "Originality": 7.5,
+        "heatLevel": "Toxic"
+      }
+    },
+    "timestamp": "2025-11-09T15:44:58.122012"
+  }
+}
