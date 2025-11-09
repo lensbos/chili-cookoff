@@ -1,6 +1,7 @@
 from flask import Flask, render_template, jsonify, request, session, redirect, url_for
 import json
 import os
+import fcntl
 from datetime import datetime
 
 app = Flask(__name__)
@@ -14,16 +15,30 @@ DATA_FILE = 'scores.json'
 CONFIG_FILE = 'config.json'
 
 def load_scores():
-    """Load scores from JSON file"""
+    """Load scores from JSON file with thread-safe locking"""
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, 'r') as f:
-            return json.load(f)
+            fcntl.flock(f.fileno(), fcntl.LOCK_SH)  # Shared lock for reading
+            try:
+                return json.load(f)
+            finally:
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
     return {}
 
 def save_scores(scores):
-    """Save scores to JSON file"""
-    with open(DATA_FILE, 'w') as f:
-        json.dump(scores, f, indent=2)
+    """Save scores to JSON file with thread-safe locking"""
+    # Write to a temporary file first, then atomic rename
+    temp_file = DATA_FILE + '.tmp'
+    with open(temp_file, 'w') as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)  # Exclusive lock for writing
+        try:
+            json.dump(scores, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+    # Atomic rename
+    os.replace(temp_file, DATA_FILE)
 
 def load_config():
     """Load configuration from JSON file"""
@@ -211,6 +226,15 @@ def update_config():
         config['event_title'] = data['event_title']
     save_config(config)
     return jsonify({'success': True, 'config': config})
+
+@app.route('/api/admin/reset-scores', methods=['POST'])
+def reset_scores():
+    """Reset all scores (admin only)"""
+    if not session.get('admin_authenticated'):
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 401
+
+    save_scores({})
+    return jsonify({'success': True})
 
 if __name__ == '__main__':
     # Get port from environment variable (Render uses PORT)
